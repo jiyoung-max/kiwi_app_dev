@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
 class StoreScreen extends StatefulWidget {
-  const StoreScreen({super.key});
+  final int currentPoints;
+
+  const StoreScreen({
+    super.key, 
+    required this.currentPoints,
+  });
 
   @override
   State<StoreScreen> createState() => _StoreScreenState();
@@ -30,24 +35,30 @@ class _StoreScreenState extends State<StoreScreen> {
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(25),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withOpacity(0.05),
                             blurRadius: 10,
+                            spreadRadius: 2,
                           ),
                         ],
                       ),
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Image.asset('assets/images/kiwi_coin.png', height: 28),
-                          const SizedBox(width: 8),
-                          const Text(
-                            "100",
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+                          const SizedBox(width: 10),
+                          Text(
+                            "${widget.currentPoints}",
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold, 
+                              fontSize: 20,
+                              color: Colors.black87,
+                            ),
                           ),
                         ],
                       ),
@@ -58,11 +69,10 @@ class _StoreScreenState extends State<StoreScreen> {
               Expanded(
                 flex: 4,
                 child: Center(
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Image.asset('assets/images/kiwi.png', height: 250),
-                    ],
+                  child: Image.asset(
+                    'assets/images/kiwi.png', 
+                    height: 250,
+                    fit: BoxFit.contain,
                   ),
                 ),
               ),
@@ -71,6 +81,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 unselectedLabelColor: Colors.grey,
                 indicatorColor: Color(0xFF3467A5),
                 indicatorWeight: 3,
+                labelStyle: TextStyle(fontWeight: FontWeight.bold),
                 tabs: [
                   Tab(text: "모자"),
                   Tab(text: "목걸이"),
@@ -79,12 +90,12 @@ class _StoreScreenState extends State<StoreScreen> {
                 ],
               ),
               Expanded(
-                flex: 3,
+                flex: 4,
                 child: Container(
                   color: const Color(0xFFF8F9FA),
                   child: TabBarView(
                     children: [
-                      _buildTabContent("assets/images/kiwi_hat.png", "100"),
+                      _buildTabContent("assets/images/kiwihat_01.png", "100"),
                       _buildEmptyContent("목걸이 준비 중"),
                       _buildEmptyContent("배경 준비 중"),
                       _buildEmptyContent("기타 준비 중"),
@@ -128,28 +139,28 @@ class _StoreScreenState extends State<StoreScreen> {
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 5,
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(8.0),
+              padding: const EdgeInsets.all(12.0),
               child: Image.asset(
                 imagePath,
                 fit: BoxFit.contain,
                 errorBuilder: (context, error, stackTrace) {
-                  return const Icon(Icons.broken_image, color: Colors.grey);
+                  return const Icon(Icons.image_not_supported, color: Colors.grey);
                 },
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8.0),
+            padding: const EdgeInsets.only(bottom: 12.0),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -157,11 +168,12 @@ class _StoreScreenState extends State<StoreScreen> {
                   price,
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
+                    fontSize: 16,
                     color: Color(0xFF3467A5),
                   ),
                 ),
                 const SizedBox(width: 4),
-                Image.asset('assets/images/kiwi_coin.png', height: 14),
+                Image.asset('assets/images/kiwi_coin.png', height: 16),
               ],
             ),
           ),
