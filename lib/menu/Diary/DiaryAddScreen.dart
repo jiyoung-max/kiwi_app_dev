@@ -21,19 +21,45 @@ class _DiaryAddScreenState extends State<DiaryAddScreen> {
     }
 
     final String today = DateTime.now().toString().substring(0, 10);
-    int? recordId = await ApiService().createRecord(today, _currentScore.toInt());
+    int? recordId;
+    
+    // 1. 기록 생성 요청
+    Map<String, dynamic> result = await ApiService().createRecord(today, _currentScore.toInt());
 
+    if (result['success']) {
+      recordId = result['recordId'];
+    } 
+    // 2. 401 에러(토큰 만료) 시 자동 재발급 후 다시 시도
+    else if (result['code'] == 401) {
+      bool isRefreshed = await ApiService().refreshToken();
+      if (isRefreshed) {
+        result = await ApiService().createRecord(today, _currentScore.toInt());
+        if (result['success']) recordId = result['recordId'];
+      }
+    }
+    
+    // 3. 만약 409 에러(이미 오늘 기록 존재)이거나 생성에 실패했는데 메시지가 존재한다고 뜰 때
+    if (recordId == null && (result['code'] == 409 || (result['message'] != null && result['message'].contains("이미 존재")))) {
+      print("오늘 기록이 중복되므로 안전하게 기존 recordId를 서버에서 땡겨옵니다.");
+      recordId = await ApiService().getRecordByDate(today);
+    }
+
+    // 4. recordId를 최종 확보했다면 이제 안심하고 일기 생성 진행!
     if (recordId != null) {
       String keywordsText = selectedKeywords.map((k) => "#$k").join(" ");
       String finalContent = "$keywordsText\n\n${_contentController.text}";
 
-      bool success = await ApiService().saveDiary(recordId, _titleController.text, finalContent);
-      if (success && mounted) {
-        Navigator.pop(context, true);
+      int? diaryId = await ApiService().createDiary(recordId, _titleController.text, finalContent);
+      
+      if (diaryId != null && mounted) {
+        print("중복 우회 처리 후 일기 작성 최종 대성공!");
+        Navigator.pop(context, true); 
+      } else {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("일기 생성 실패: 내용을 확인해주세요.")));
       }
     } else {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("저장 실패 (로그인 상태를 확인하세요)")));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("기록을 동사화하지 못했습니다. 디버그 콘솔 로그를 확인해 주세요.")));
       }
     }
   }
@@ -45,9 +71,20 @@ class _DiaryAddScreenState extends State<DiaryAddScreen> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        leading: IconButton(icon: const Icon(Icons.close, color: Colors.black), onPressed: () => Navigator.pop(context)),
-        title: const Text("일기", style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold)),
+        // 왼쪽 닫기 버튼 크기 및 패딩 안정화
+        leading: IconButton(
+          icon: const Icon(Icons.close, color: Colors.black, size: 26), 
+          onPressed: () => Navigator.pop(context)
+        ),
+        title: const Text(
+          "일기", 
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 20)
+        ),
         centerTitle: true,
+        // ★ 중요: 우측 상단 영역에 어떤 로딩 바나 컴포넌트도 침범하지 못하도록 강제 빈 배열 처리
+        actions: const [
+          SizedBox(width: 48), // 좌측 leading 버튼(48px)과 대칭을 맞추어 타이틀을 완벽하게 가운데 정렬
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(

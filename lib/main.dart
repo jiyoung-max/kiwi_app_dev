@@ -11,6 +11,9 @@ import 'menu/CalendarScreen.dart';
 import 'menu/Diary/DiaryListScreen.dart';
 import 'menu/Diary/DiaryAddScreen.dart'; 
 import 'menu/ThinkTool/ThinkToolScreen.dart';
+// 1. 새로운 세부 화면 import 추가
+import 'menu/ThinkTool/thought_rethinking_screen.dart'; 
+
 import 'nav/MainNavigationScreen.dart'; 
 
 import 'basicprocess/DailyMoodScreen.dart'; 
@@ -51,6 +54,9 @@ class MyApp extends StatelessWidget {
         '/thinkTool': (context) => const ThinkToolScreen(),
         '/diary': (context) => const DiaryListScreen(),
         '/diaryAdd': (context) => const DiaryAddScreen(),
+        
+        // 2. 세부 화면으로 이동할 수 있는 라우트 경로 등록
+        '/thoughtRethink': (context) => const ThoughtRethinkingScreen(),
       },
     );
   }
