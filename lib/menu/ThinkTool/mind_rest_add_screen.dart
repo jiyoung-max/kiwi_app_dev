@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../api/api_service.dart';
+import '../../api/think_tool_codes.dart';
 
 class MindRestAddScreen extends StatefulWidget {
   const MindRestAddScreen({super.key});
@@ -146,17 +148,21 @@ class _MindRestAddScreenState extends State<MindRestAddScreen> {
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: () {
-                    // 데이터 검증
+                  onPressed: () async {
+                    final navigator = Navigator.of(context);
+                    final messenger = ScaffoldMessenger.of(context);
                     if (_titleController.text.trim().isEmpty || _happyMemoryController.text.trim().isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('제목과 내용을 모두 입력해주세요.')),
-                      );
+                      messenger.showSnackBar(const SnackBar(content: Text('제목과 내용을 모두 입력해주세요.')));
                       return;
                     }
 
-                    // 리스트 화면으로 데이터 전달
-                    Navigator.pop(context, {
+                    await ApiService().saveThinkingToolTextAnswers(
+                      toolCode: ThinkToolCodes.calmMind,
+                      textAnswers: [_titleController.text, _happyMemoryController.text],
+                    );
+
+                    if (!context.mounted) return;
+                    navigator.pop({
                       'image': _selectedImage,
                       'title': _titleController.text,
                       'content': _happyMemoryController.text,

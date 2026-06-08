@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import '../api/api_service.dart';
+import '../basicprocess/daily_flow_actions.dart';
+import '../utils/local_date.dart';
 
 import '../home/HomeScreen.dart';
 import '../menu/Diary/DiaryListScreen.dart';
 import '../menu/ReportScreen.dart';
 import '../menu/CalendarScreen.dart';
-import '../menu/ThinkTool/ThinkToolScreen.dart'; 
+import '../menu/ThinkTool/ThinkToolScreen.dart';
+import '../theme/kiwi_theme.dart'; 
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -13,14 +17,52 @@ class MainNavigationScreen extends StatefulWidget {
   State<MainNavigationScreen> createState() => _MainNavigationScreenState();
 }
 
-class _MainNavigationScreenState extends State<MainNavigationScreen> {
+class _MainNavigationScreenState extends State<MainNavigationScreen> with WidgetsBindingObserver {
   int _selectedIndex = 2;
-  int _userPoints = 100;
+  int _userPoints = 0;
+  String _trackedDate = localToday();
 
-  void _addPoints(int amount) {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _loadUserInfo();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureDailyFlowOnEnter());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkDailyFlowForNewDay();
+    }
+  }
+
+  Future<void> _ensureDailyFlowOnEnter() async {
+    _trackedDate = localToday();
     if (!mounted) return;
+    await maybeStartDailyFlow(context);
+  }
+
+  Future<void> _checkDailyFlowForNewDay() async {
+    final today = localToday();
+    if (_trackedDate == today) return;
+    _trackedDate = today;
+
+    if (!mounted) return;
+    await maybeStartDailyFlow(context);
+  }
+
+  Future<void> _loadUserInfo() async {
+    final user = await ApiService().getMyInfo();
+    if (!mounted || user == null) return;
     setState(() {
-      _userPoints += amount;
+      _userPoints = user['kiwiBalance'] ?? 0;
     });
   }
 
@@ -34,7 +76,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           const ThinkToolScreen(),
           HomeScreen(
             points: _userPoints,
-            onPageEntered: () => _addPoints(20),
+            onPageEntered: _loadUserInfo,
           ),
           const CalendarScreen(),
           const ReportScreen(),
@@ -44,8 +86,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         height: 100,
         padding: const EdgeInsets.only(bottom: 10),
         decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: Colors.black12, width: 0.5)),
+          color: KiwiColors.background,
+          border: Border(top: BorderSide(color: KiwiColors.border, width: 1)),
         ),
         child: Row(
           children: [
@@ -69,31 +111,40 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: isSelected ? const Color(0xFF3467A5) : Colors.grey, size: 24),
+            Icon(icon, color: isSelected ? KiwiColors.primary : KiwiColors.textHint, size: 24),
             const SizedBox(height: 4),
-            Text(label, style: TextStyle(fontSize: 11, color: isSelected ? const Color(0xFF3467A5) : Colors.grey)),
+            Text(label, style: TextStyle(fontSize: 11, color: isSelected ? KiwiColors.primary : KiwiColors.textHint)),
           ],
         ),
       ),
     );
   }
 
+  Future<void> _onCenterTabTap() async {
+    if (await shouldShowDailyFlow()) {
+      if (!mounted) return;
+      await startDailyFlow(context);
+      return;
+    }
+    setState(() => _selectedIndex = 2);
+  }
+
   Widget _buildBottomCenterItem(IconData icon, String label, int index) {
     bool isSelected = _selectedIndex == index;
     return Expanded(
       child: GestureDetector(
-        onTap: () => setState(() => _selectedIndex = index),
+        onTap: _onCenterTabTap,
         behavior: HitTestBehavior.opaque,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: isSelected ? const BoxDecoration(color: Color(0xFF3467A5), shape: BoxShape.circle) : null,
-              child: Icon(icon, color: isSelected ? Colors.white : Colors.grey, size: 30),
+              decoration: isSelected ? const BoxDecoration(color: KiwiColors.primary, shape: BoxShape.circle) : null,
+              child: Icon(icon, color: isSelected ? Colors.white : KiwiColors.textHint, size: 30),
             ),
             const SizedBox(height: 4),
-            Text(label, style: TextStyle(fontSize: 11, color: isSelected ? const Color(0xFF3467A5) : Colors.grey, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+            Text(label, style: TextStyle(fontSize: 11, color: isSelected ? KiwiColors.primary : KiwiColors.textHint, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
           ],
         ),
       ),

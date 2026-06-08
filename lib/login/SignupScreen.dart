@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:kiwi_app/api/api_service.dart';
+import '../api/api_service.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({Key? key}) : super(key: key);
@@ -35,15 +35,18 @@ class _SignupScreenState extends State<SignupScreen> {
               const SizedBox(height: 40),
               ElevatedButton(
                 onPressed: () async {
+                  final navigator = Navigator.of(context);
+                  final messenger = ScaffoldMessenger.of(context);
                   if (_pwController.text != _pwConfirmController.text) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("비밀번호가 일치하지 않습니다.")));
+                    messenger.showSnackBar(const SnackBar(content: Text("비밀번호가 일치하지 않습니다.")));
                     return;
                   }
-                  bool success = await ApiService().signup(_idController.text, _pwController.text, _nameController.text);
+                  final success = await ApiService().signup(_idController.text, _pwController.text, _nameController.text);
+                  if (!mounted) return;
                   if (success) {
-                    if (mounted) Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+                    navigator.pushNamedAndRemoveUntil('/login', (route) => false);
                   } else {
-                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("회원가입 실패")));
+                    messenger.showSnackBar(const SnackBar(content: Text("회원가입 실패")));
                   }
                 },
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF3467A5), minimumSize: const Size(double.infinity, 55), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),

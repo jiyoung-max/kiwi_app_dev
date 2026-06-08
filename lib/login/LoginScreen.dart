@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:kiwi_app/api/api_service.dart';
+import '../api/api_service.dart';
+import '../basicprocess/daily_flow_actions.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({Key? key}) : super(key: key);
@@ -29,11 +30,20 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 30),
               ElevatedButton(
                 onPressed: () async {
-                  bool success = await ApiService().login(_idController.text, _pwController.text);
+                  final navigator = Navigator.of(context);
+                  final messenger = ScaffoldMessenger.of(context);
+                  final success = await ApiService().login(_idController.text, _pwController.text);
+                  if (!mounted) return;
                   if (success) {
-                    if (mounted) Navigator.pushReplacementNamed(context, '/dailyMood');
+                    final showDailyFlow = await shouldShowDailyFlow();
+                    if (!mounted) return;
+                    if (showDailyFlow) {
+                      await startDailyFlow(context);
+                    } else {
+                      navigator.pushReplacementNamed('/main');
+                    }
                   } else {
-                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("로그인 실패: 아이디/비번 확인")));
+                    messenger.showSnackBar(const SnackBar(content: Text("로그인 실패: 아이디/비번 확인")));
                   }
                 },
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF3467A5), minimumSize: const Size(double.infinity, 55), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),

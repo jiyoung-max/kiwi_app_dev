@@ -1,172 +1,161 @@
 import 'package:flutter/material.dart';
-import 'package:kiwi_app/api/api_service.dart';
+import '../../api/api_service.dart';
+import '../../theme/kiwi_theme.dart';
+import 'diary_display.dart';
+import 'diary_keyword_section.dart';
 
 class DiaryAddScreen extends StatefulWidget {
-  const DiaryAddScreen({Key? key}) : super(key: key);
+  final int recordId;
+  final String initialTitle;
+  final String initialContent;
+  final List<String> initialKeywords;
+  final int moodScore;
+
+  const DiaryAddScreen({
+    Key? key,
+    required this.recordId,
+    required this.initialTitle,
+    required this.initialContent,
+    required this.moodScore,
+    this.initialKeywords = const [],
+  }) : super(key: key);
+
   @override
   _DiaryAddScreenState createState() => _DiaryAddScreenState();
 }
 
 class _DiaryAddScreenState extends State<DiaryAddScreen> {
-  final TextEditingController _titleController = TextEditingController();
-  final TextEditingController _contentController = TextEditingController();
-  double _currentScore = 5.0;
-  List<String> keywords = ["즐거운", "행복한", "활기찬", "이상한", "우울한", "심심한", "피곤한", "화나는", "슬픈"];
-  Set<String> selectedKeywords = {};
+  late final TextEditingController _titleController;
+  late final TextEditingController _contentController;
+  final GlobalKey<DiaryKeywordSectionState> _keywordSectionKey = GlobalKey();
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.initialTitle);
+    _contentController = TextEditingController(text: widget.initialContent);
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _contentController.dispose();
+    super.dispose();
+  }
 
   Future<void> _handleSave() async {
-    if (_titleController.text.isEmpty || _contentController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("제목과 내용을 입력해주세요.")));
+    if (_isSaving) return;
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (_titleController.text.trim().isEmpty || _contentController.text.trim().isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('제목과 3줄 일기를 입력해주세요.')));
       return;
     }
 
-    final String today = DateTime.now().toString().substring(0, 10);
-    int? recordId;
-    
-    // 1. 기록 생성 요청
-    Map<String, dynamic> result = await ApiService().createRecord(today, _currentScore.toInt());
-
-    if (result['success']) {
-      recordId = result['recordId'];
-    } 
-    // 2. 401 에러(토큰 만료) 시 자동 재발급 후 다시 시도
-    else if (result['code'] == 401) {
-      bool isRefreshed = await ApiService().refreshToken();
-      if (isRefreshed) {
-        result = await ApiService().createRecord(today, _currentScore.toInt());
-        if (result['success']) recordId = result['recordId'];
-      }
-    }
-    
-    // 3. 만약 409 에러(이미 오늘 기록 존재)이거나 생성에 실패했는데 메시지가 존재한다고 뜰 때
-    if (recordId == null && (result['code'] == 409 || (result['message'] != null && result['message'].contains("이미 존재")))) {
-      print("오늘 기록이 중복되므로 안전하게 기존 recordId를 서버에서 땡겨옵니다.");
-      recordId = await ApiService().getRecordByDate(today);
+    final keywordState = _keywordSectionKey.currentState;
+    if (keywordState == null || keywordState.selectedKeywords.isEmpty) {
+      messenger.showSnackBar(const SnackBar(content: Text('키워드를 하나 이상 선택해주세요.')));
+      return;
     }
 
-    // 4. recordId를 최종 확보했다면 이제 안심하고 일기 생성 진행!
-    if (recordId != null) {
-      String keywordsText = selectedKeywords.map((k) => "#$k").join(" ");
-      String finalContent = "$keywordsText\n\n${_contentController.text}";
+    setState(() => _isSaving = true);
 
-      int? diaryId = await ApiService().createDiary(recordId, _titleController.text, finalContent);
-      
-      if (diaryId != null && mounted) {
-        print("중복 우회 처리 후 일기 작성 최종 대성공!");
-        Navigator.pop(context, true); 
-      } else {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("일기 생성 실패: 내용을 확인해주세요.")));
+    final title = _titleController.text.trim();
+    final content = _contentController.text.trim();
+    final keywordIds = await keywordState.resolveSelectedKeywordIds();
+
+    final diarySaved = await ApiService().updateDiary(widget.recordId, title, content);
+    final keywordsSaved = keywordIds.isEmpty
+        ? true
+        : await ApiService().replaceRecordKeywords(widget.recordId, keywordIds);
+
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+
+    if (diarySaved) {
+      if (!keywordsSaved) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('일기는 저장됐지만 키워드 저장에 실패했습니다.')),
+        );
       }
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("기록을 동사화하지 못했습니다. 디버그 콘솔 로그를 확인해 주세요.")));
-      }
+      navigator.pop(true);
+      return;
     }
+
+    messenger.showSnackBar(const SnackBar(content: Text('일기 수정에 실패했습니다.')));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
+      backgroundColor: KiwiColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        // 왼쪽 닫기 버튼 크기 및 패딩 안정화
         leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.black, size: 26), 
-          onPressed: () => Navigator.pop(context)
+          icon: const Icon(Icons.close, size: 26),
+          onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          "일기", 
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 20)
+          '일기 수정',
+          style: TextStyle(
+            color: KiwiColors.textPrimary,
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+          ),
         ),
         centerTitle: true,
-        // ★ 중요: 우측 상단 영역에 어떤 로딩 바나 컴포넌트도 침범하지 못하도록 강제 빈 배열 처리
-        actions: const [
-          SizedBox(width: 48), // 좌측 leading 버튼(48px)과 대칭을 맞추어 타이틀을 완벽하게 가운데 정렬
-        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(30)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text("제목:", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _titleController,
-                  decoration: InputDecoration(
-                    hintText: "제목을 입력하세요",
-                    filled: true,
-                    fillColor: const Color(0xFFF2F4F6),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const KiwiSectionLabel(text: '제목'),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _titleController,
+                decoration: kiwiInputDecoration(hint: '제목을 입력하세요'),
+              ),
+              const SizedBox(height: 24),
+              const KiwiSectionLabel(text: '키워드'),
+              const SizedBox(height: 12),
+              DiaryKeywordSection(
+                key: _keywordSectionKey,
+                initialSelected: widget.initialKeywords.toSet(),
+              ),
+              const SizedBox(height: 24),
+              const KiwiSectionLabel(text: '기분 스코어'),
+              const SizedBox(height: 10),
+              buildMoodScoreReadOnly(widget.moodScore),
+              const SizedBox(height: 24),
+              const KiwiSectionLabel(text: '3줄 일기'),
+              const SizedBox(height: 10),
+              Container(
+                decoration: BoxDecoration(
+                  color: KiwiColors.background,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: KiwiColors.primary, width: 1.5),
+                ),
+                child: TextField(
+                  controller: _contentController,
+                  minLines: 3,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    hintText: '오늘 기억에 남는 일을 3줄로 써주세요...',
+                    hintStyle: TextStyle(color: KiwiColors.textHint),
+                    contentPadding: EdgeInsets.all(16),
+                    border: InputBorder.none,
                   ),
                 ),
-                const SizedBox(height: 25),
-                Row(
-                  children: [
-                    const Text("감정 점수:", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    const SizedBox(width: 10),
-                    Container(
-                      width: 40, height: 35,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(10)),
-                      child: Text("${_currentScore.toInt()}"),
-                    ),
-                    Expanded(
-                      child: Slider(
-                        value: _currentScore,
-                        min: 1, max: 10,
-                        divisions: 9,
-                        activeColor: const Color(0xFF3467A5),
-                        onChanged: (v) => setState(() => _currentScore = v),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 25),
-                const Text("키워드:", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 10, runSpacing: 10,
-                  children: keywords.map((k) {
-                    final isS = selectedKeywords.contains(k);
-                    return GestureDetector(
-                      onTap: () => setState(() => isS ? selectedKeywords.remove(k) : selectedKeywords.add(k)),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: isS ? const Color(0xFF90CAF9) : const Color(0xFFF2F4F6),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text("#$k", style: TextStyle(color: isS ? Colors.white : Colors.black87)),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 30),
-                const Text("3줄 일기:", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
-                Container(
-                  decoration: BoxDecoration(color: const Color(0xFFF2F4F6), borderRadius: BorderRadius.circular(20)),
-                  child: TextField(
-                    controller: _contentController,
-                    maxLines: 8,
-                    decoration: const InputDecoration(hintText: "이야기를 들려주세요...", contentPadding: EdgeInsets.all(15), border: InputBorder.none),
-                  ),
-                ),
-                const SizedBox(height: 30),
-                ElevatedButton(
-                  onPressed: _handleSave,
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF3467A5), minimumSize: const Size(double.infinity, 55), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-                  child: const Text("기록 완료", style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 32),
+              KiwiPrimaryButton(
+                label: _isSaving ? '저장 중...' : '수정 완료',
+                onPressed: _isSaving ? null : _handleSave,
+              ),
+            ],
           ),
         ),
       ),

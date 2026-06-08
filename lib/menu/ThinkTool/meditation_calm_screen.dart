@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'dart:async';
+import '../../api/api_service.dart';
+import '../../api/think_tool_codes.dart';
 
 class MeditationCalmScreen extends StatefulWidget {
   const MeditationCalmScreen({super.key});
@@ -84,6 +86,12 @@ class _MeditationCalmScreenState extends State<MeditationCalmScreen> {
           _isPlaying = false;
           _isFinished = true; // 완료 상태로 변경 ➡️ 리셋 버튼 노출 조건 활성화
         });
+        ApiService().saveThinkingToolTextAnswers(
+          toolCode: ThinkToolCodes.breathStabilize,
+          textAnswers: ['$_selectedEnvironment 환경에서 15분 호흡 명상 완료'],
+          beforeEmotionScore: 5,
+          afterEmotionScore: 7,
+        );
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('🎉 총 15분의 명상 세트를 모두 완료했습니다!')),
         );

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../api/api_service.dart';
+import '../../api/think_tool_codes.dart';
 
 class ThoughtRethinkingScreen extends StatefulWidget {
   const ThoughtRethinkingScreen({Key? key}) : super(key: key);
@@ -81,10 +83,16 @@ class _ThoughtRethinkingScreenState extends State<ThoughtRethinkingScreen> {
               width: double.infinity,
               height: 52,
               child: ElevatedButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('생각이 저장되었습니다.')),
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final success = await ApiService().saveThinkingToolTextAnswers(
+                    toolCode: ThinkToolCodes.rethinkThought,
+                    textAnswers: [_thoughtController.text, _replyController.text],
                   );
+                  if (!context.mounted) return;
+                  messenger.showSnackBar(SnackBar(
+                    content: Text(success ? '생각이 저장되었습니다.' : '저장에 실패했습니다.'),
+                  ));
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF3467A5),

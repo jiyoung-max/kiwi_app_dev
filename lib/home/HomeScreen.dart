@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
+import 'home_settings_sheet.dart';
+import '../api/api_service.dart';
+import '../theme/kiwi_theme.dart';
+import 'kiwi_appearance.dart';
+import 'store_item_assets.dart';
 
 class HomeScreen extends StatefulWidget {
   final int points;
@@ -18,11 +23,14 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool showGreeting = false;
   bool _hasAwardedPoints = false;
+  String _kiwiImage = StoreItemAssets.baseKiwi;
+  Color _backgroundColor = StoreItemAssets.backgrounds.first.color;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
+    _loadKiwiAppearance();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_hasAwardedPoints) {
         widget.onPageEntered();
@@ -35,6 +43,15 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _timer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadKiwiAppearance() async {
+    final appearance = await loadKiwiAppearance();
+    if (!mounted) return;
+    setState(() {
+      _kiwiImage = appearance.kiwiImage;
+      _backgroundColor = appearance.backgroundColor;
+    });
   }
 
   void _handleTap() {
@@ -58,18 +75,46 @@ class _HomeScreenState extends State<HomeScreen> {
     double kiwiHeight = 280;
     
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: _backgroundColor,
       body: SafeArea(
         child: Column(
           children: [
             Padding(
               padding: const EdgeInsets.all(16.0),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   GestureDetector(
-                    onTap: () {
-                      Navigator.pushNamed(context, '/store', arguments: widget.points);
+                    onTap: () => showHomeSettingsSheet(context),
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.05),
+                            blurRadius: 10,
+                            spreadRadius: 2,
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.settings_rounded,
+                        color: KiwiColors.primary,
+                        size: 24,
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () async {
+                      final changed = await Navigator.pushNamed(context, '/store', arguments: widget.points);
+                      if (!mounted) return;
+                      if (changed == true) {
+                        widget.onPageEntered();
+                        await _loadKiwiAppearance();
+                      }
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -122,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           alignment: Alignment.center,
                           children: [
                             Image.asset(
-                              'assets/images/kiwi.png',
+                              _kiwiImage,
                               height: kiwiHeight,
                               fit: BoxFit.contain,
                             ),
@@ -165,7 +210,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           style: TextStyle(
                             fontSize: 50,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF3467A5),
+                            color: KiwiColors.primary,
                           ),
                         ),
                       ),

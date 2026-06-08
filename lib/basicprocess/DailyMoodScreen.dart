@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
-import 'dart:async';
+import '../api/api_service.dart';
+import '../api/daily_session.dart';
+import '../home/kiwi_appearance.dart';
+import '../home/store_item_assets.dart';
+import '../theme/kiwi_theme.dart';
+import 'daily_flow_actions.dart';
 
 class DailyMoodScreen extends StatefulWidget {
   const DailyMoodScreen({Key? key}) : super(key: key);
@@ -9,59 +14,112 @@ class DailyMoodScreen extends StatefulWidget {
 
 class _DailyMoodScreenState extends State<DailyMoodScreen> {
   double _currentScore = 5.0;
-  bool _showQuestion = true;
-  Timer? _timer;
+  bool _isSaving = false;
+  String _kiwiImage = StoreItemAssets.baseKiwi;
+  Color _backgroundColor = StoreItemAssets.backgrounds.first.color;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 2), (timer) {
-      setState(() => _showQuestion = !_showQuestion);
+    DailySession.reset();
+    _loadKiwiImage();
+  }
+
+  Future<void> _loadKiwiImage() async {
+    final appearance = await loadKiwiAppearance();
+    if (!mounted) return;
+    setState(() {
+      _kiwiImage = appearance.kiwiImage;
+      _backgroundColor = appearance.backgroundColor;
     });
   }
 
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
+  Future<int?> _saveMoodRecord(int moodScore) async {
+    var recordId = await ApiService().ensureTodayRecord(moodScore);
+    if (recordId != null) return recordId;
+
+    final refreshed = await ApiService().refreshToken();
+    if (refreshed) {
+      recordId = await ApiService().ensureTodayRecord(moodScore);
+    }
+    return recordId;
+  }
+
+  Future<void> _handleNext() async {
+    if (_isSaving) return;
+    setState(() => _isSaving = true);
+
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final moodScore = _currentScore.toInt();
+
+    DailySession.moodScore = moodScore;
+    final recordId = await _saveMoodRecord(moodScore);
+
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+
+    if (recordId != null) {
+      DailySession.recordId = recordId;
+      navigator.pushNamed('/dailyKeyword');
+      return;
+    }
+
+    messenger.showSnackBar(
+      const SnackBar(content: Text('감정 기록 저장에 실패했습니다. 다시 로그인 후 시도해 주세요.')),
+    );
+  }
+
+  void _closeFlow() {
+    skipDailyFlow(context);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(backgroundColor: Colors.white, elevation: 0, leading: IconButton(icon: const Icon(Icons.close, color: Colors.black), onPressed: () => Navigator.pop(context))),
+      backgroundColor: _backgroundColor,
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.close, size: 26),
+          onPressed: _closeFlow,
+        ),
+        actions: [buildDailySkipButton(context)],
+      ),
       body: SafeArea(
-        child: Column(
-          children: [
-            const SizedBox(height: 20),
-            const Text("오늘의 감정 점수는\n몇점인가요?", textAlign: TextAlign.center, style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, height: 1.4)),
-            const Spacer(),
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                Image.asset('assets/images/kiwi.png', height: 180),
-                Positioned(top: 30, right: 30, child: AnimatedOpacity(opacity: _showQuestion ? 1.0 : 0.0, duration: const Duration(milliseconds: 500), child: const Text("??", style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Color(0xFF3467A5))))),
-              ],
-            ),
-            const Spacer(),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 40),
-              child: Column(
-                children: [
-                  Text(_currentScore.toInt().toString(), style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Color(0xFF3467A5))),
-                  Slider(value: _currentScore, min: 1, max: 10, divisions: 9, activeColor: const Color(0xFF3467A5), onChanged: (v) => setState(() => _currentScore = v)),
-                ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            children: [
+              const SizedBox(height: 12),
+              const KiwiPageTitle(text: '오늘의 감정 점수는\n몇점인가요?'),
+              const Spacer(),
+              Image.asset(_kiwiImage, height: 200),
+              const Spacer(),
+              Text(
+                '${_currentScore.toInt()}',
+                style: const TextStyle(
+                  fontSize: 44,
+                  fontWeight: FontWeight.w800,
+                  color: KiwiColors.primary,
+                  letterSpacing: -1,
+                ),
               ),
-            ),
-            const SizedBox(height: 40),
-            ElevatedButton(
-              onPressed: () => Navigator.pushNamed(context, '/dailyKeyword'),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF3467A5), minimumSize: const Size(200, 50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25))),
-              child: const Text("선택 완료", style: TextStyle(fontSize: 18, color: Colors.white, fontWeight: FontWeight.bold)),
-            ),
-            const SizedBox(height: 40),
-          ],
+              const SizedBox(height: 8),
+              Slider(
+                value: _currentScore,
+                min: 1,
+                max: 10,
+                divisions: 9,
+                onChanged: _isSaving ? null : (v) => setState(() => _currentScore = v),
+              ),
+              const SizedBox(height: 24),
+              KiwiPrimaryButton(
+                label: _isSaving ? '저장 중...' : '선택 완료',
+                onPressed: _isSaving ? null : _handleNext,
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
       ),
     );

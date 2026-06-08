@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../api/api_service.dart';
+import '../../api/think_tool_codes.dart';
 
 class PerspectiveShiftScreen extends StatefulWidget {
   const PerspectiveShiftScreen({super.key});
@@ -90,10 +92,16 @@ class _PerspectiveShiftScreenState extends State<PerspectiveShiftScreen> {
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('생각 정리가 저장되었습니다.')),
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final success = await ApiService().saveThinkingToolTextAnswers(
+                      toolCode: ThinkToolCodes.newPerspective,
+                      textAnswers: [_friendAdviceController.text, _changeThoughtController.text],
                     );
+                    if (!context.mounted) return;
+                    messenger.showSnackBar(SnackBar(
+                      content: Text(success ? '생각 정리가 저장되었습니다.' : '저장에 실패했습니다.'),
+                    ));
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xff3182f6),

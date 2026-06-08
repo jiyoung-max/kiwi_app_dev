@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../api/api_service.dart';
+import '../../api/think_tool_codes.dart';
 
 class FactVsFeelingScreen extends StatefulWidget {
   const FactVsFeelingScreen({super.key});
@@ -137,10 +139,22 @@ class _FactVsFeelingScreenState extends State<FactVsFeelingScreen> {
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('생각 정리가 저장되었습니다.')),
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final success = await ApiService().saveThinkingToolTextAnswers(
+                      toolCode: ThinkToolCodes.emotionFact,
+                      textAnswers: [
+                        _feelingController1.text,
+                        _factController1.text,
+                        _feelingController2.text,
+                        _factController2.text,
+                        _differenceController.text,
+                      ],
                     );
+                    if (!context.mounted) return;
+                    messenger.showSnackBar(SnackBar(
+                      content: Text(success ? '생각 정리가 저장되었습니다.' : '저장에 실패했습니다.'),
+                    ));
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xff3182f6),
