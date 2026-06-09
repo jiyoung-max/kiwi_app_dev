@@ -28,7 +28,6 @@ class _AppStartScreenState extends State<AppStartScreen> {
 
     final showDailyFlow = await shouldShowDailyFlow();
     if (!mounted) return;
-    if (!mounted) return;
     if (showDailyFlow) {
       await startDailyFlow(context);
     } else {

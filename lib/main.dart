@@ -33,7 +33,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: buildKiwiTheme(),
-      home: const AppStartScreen(), 
+      initialRoute: '/',
       onGenerateRoute: (settings) {
         if (settings.name == '/store') {
           final args = settings.arguments as int? ?? 0;
@@ -44,6 +44,7 @@ class MyApp extends StatelessWidget {
         return null;
       },
       routes: {
+        '/': (context) => const AppStartScreen(),
         '/auth': (context) => const AuthLandingScreen(),
         '/login': (context) => const LoginScreen(),
         '/signup': (context) => const SignupScreen(),

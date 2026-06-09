@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../api/api_service.dart';
 import '../api/daily_session.dart';
@@ -15,12 +17,16 @@ class _DailyKeywordScreenState extends State<DailyKeywordScreen> {
   List<String> _displayKeywords = List.from(kDummyKeywords);
   final Map<String, int> _keywordIdByName = {};
   final Set<String> _selectedKeywords = {};
-  bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
     _loadApiKeywords();
+    unawaited(_prepareRecordInBackground());
+  }
+
+  Future<void> _prepareRecordInBackground() async {
+    await ensureDailySessionRecord();
   }
 
   Future<void> _loadApiKeywords() async {
@@ -40,6 +46,14 @@ class _DailyKeywordScreenState extends State<DailyKeywordScreen> {
       }
     }
 
+    for (final name in kDummyKeywords) {
+      if (idMap.containsKey(name)) continue;
+      final keyword = await ApiService().findOrCreateKeyword(name);
+      final id = keyword?['keywordId'];
+      if (id != null) idMap[name] = int.parse(id.toString());
+    }
+
+    if (!mounted) return;
     setState(() {
       _keywordIdByName
         ..clear()
@@ -71,7 +85,7 @@ class _DailyKeywordScreenState extends State<DailyKeywordScreen> {
                 return;
               }
 
-              final created = await ApiService().createKeyword(name);
+              final created = await ApiService().findOrCreateKeyword(name);
               if (!mounted) return;
 
               setState(() {
@@ -96,19 +110,30 @@ class _DailyKeywordScreenState extends State<DailyKeywordScreen> {
         ids.add(_keywordIdByName[name]!);
         continue;
       }
-      final created = await ApiService().createKeyword(name);
-      if (created?['keywordId'] != null) {
-        final id = int.parse(created!['keywordId'].toString());
-        _keywordIdByName[name] = id;
-        ids.add(id);
-      }
+      final keyword = await ApiService().findOrCreateKeyword(name);
+      final id = keyword?['keywordId'];
+      if (id == null) continue;
+      final parsed = int.parse(id.toString());
+      _keywordIdByName[name] = parsed;
+      ids.add(parsed);
     }
     return ids;
   }
 
-  Future<void> _handleNext() async {
-    if (_isSaving || DailySession.recordId == null) return;
+  Future<void> _syncKeywordsToServer(List<String> selected) async {
+    final recordId = await ensureDailySessionRecord();
+    if (recordId == null) return;
 
+    final keywordIds = await _resolveSelectedKeywordIds();
+    if (keywordIds.isEmpty) return;
+
+    final success = await ApiService().replaceRecordKeywords(recordId, keywordIds);
+    if (success) {
+      DailySession.bindKeywords(selected, ids: keywordIds);
+    }
+  }
+
+  Future<void> _handleNext() async {
     if (_selectedKeywords.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('키워드를 하나 이상 선택해주세요.')),
@@ -116,26 +141,13 @@ class _DailyKeywordScreenState extends State<DailyKeywordScreen> {
       return;
     }
 
-    setState(() => _isSaving = true);
-
-    final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final keywordIds = await _resolveSelectedKeywordIds();
-
-    final success = await ApiService().replaceRecordKeywords(
-      DailySession.recordId!,
-      keywordIds,
-    );
+    final selected = _selectedKeywords.toList();
+    DailySession.bindKeywords(selected);
 
     if (!mounted) return;
-    setState(() => _isSaving = false);
+    Navigator.of(context).pushNamed('/daily3Diary');
 
-    if (success) {
-      DailySession.keywordIds = keywordIds;
-      navigator.pushNamed('/daily3Diary');
-    } else {
-      messenger.showSnackBar(const SnackBar(content: Text('키워드 저장에 실패했습니다.')));
-    }
+    unawaited(_syncKeywordsToServer(selected));
   }
 
   @override
@@ -147,7 +159,6 @@ class _DailyKeywordScreenState extends State<DailyKeywordScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        actions: [buildDailySkipButton(context)],
       ),
       body: SafeArea(
         child: Padding(
@@ -180,8 +191,8 @@ class _DailyKeywordScreenState extends State<DailyKeywordScreen> {
                 ),
               ),
               KiwiPrimaryButton(
-                label: _isSaving ? '저장 중...' : '선택 완료',
-                onPressed: _isSaving ? null : _handleNext,
+                label: '선택 완료',
+                onPressed: _handleNext,
               ),
               const SizedBox(height: 28),
             ],

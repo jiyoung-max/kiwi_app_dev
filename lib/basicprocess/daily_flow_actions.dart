@@ -1,41 +1,41 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../api/api_service.dart';
-import '../theme/kiwi_theme.dart';
+import '../api/daily_session.dart';
 import '../utils/local_date.dart';
-import 'daily_flow_prefs.dart';
 
-/// 오늘 기본 프로세스를 보여줘야 하면 true
+/// 오늘 완성된 일기가 없으면 기본 프로세스 표시
 Future<bool> shouldShowDailyFlow() async {
   final today = localToday();
-  final skipped = await DailyFlowPrefs.isSkippedToday();
-  final completed = await DailyFlowPrefs.isCompletedToday();
   final hasDiary = await ApiService().hasTodayDiary();
 
   if (kDebugMode) {
-    debugPrint('[DailyFlow] today=$today skipped=$skipped completed=$completed hasDiary=$hasDiary');
+    debugPrint('[DailyFlow] today=$today hasDiary=$hasDiary');
   }
 
-  if (skipped || completed) return false;
-  if (hasDiary) return false;
-  return true;
-}
-
-Future<void> skipDailyFlow(BuildContext context) async {
-  await DailyFlowPrefs.markSkippedToday();
-  if (!context.mounted) return;
-  Navigator.of(context).pushNamedAndRemoveUntil('/main', (route) => false);
+  return !hasDiary;
 }
 
 Future<void> completeDailyFlow(BuildContext context) async {
-  await DailyFlowPrefs.markCompletedToday();
   if (!context.mounted) return;
   Navigator.of(context).pushNamedAndRemoveUntil('/main', (route) => false);
 }
 
 Future<void> startDailyFlow(BuildContext context) async {
+  if (!await ApiService().hasLocalSession()) {
+    if (!context.mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil('/auth', (route) => false);
+    return;
+  }
+
+  DailySession.reset();
   if (!context.mounted) return;
   Navigator.of(context).pushNamedAndRemoveUntil('/dailyMood', (route) => false);
+}
+
+Future<void> exitDailyFlowToMain(BuildContext context) async {
+  if (!context.mounted) return;
+  Navigator.of(context).pushNamedAndRemoveUntil('/main', (route) => false);
 }
 
 Future<void> maybeStartDailyFlow(BuildContext context) async {
@@ -49,16 +49,18 @@ Future<void> maybeStartDailyFlow(BuildContext context) async {
   await startDailyFlow(context);
 }
 
-Widget buildDailySkipButton(BuildContext context) {
-  return TextButton(
-    onPressed: () => skipDailyFlow(context),
-    child: const Text(
-      '건너뛰기',
-      style: TextStyle(
-        color: KiwiColors.textSecondary,
-        fontWeight: FontWeight.w600,
-        fontSize: 15,
-      ),
-    ),
-  );
+Future<int?> ensureDailySessionRecord() async {
+  DailySession.resetIfStale();
+  if (DailySession.recordId != null) return DailySession.recordId;
+
+  for (var attempt = 0; attempt < 2; attempt++) {
+    final recordId = await ApiService().ensureTodayRecord(DailySession.moodScore);
+    if (recordId != null) {
+      DailySession.bindRecord(recordId);
+      return recordId;
+    }
+    if (attempt == 0 && await ApiService().refreshToken()) continue;
+    break;
+  }
+  return null;
 }

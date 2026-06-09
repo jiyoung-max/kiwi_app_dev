@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'dart:async';
-import '../../api/api_service.dart';
 import '../../api/think_tool_codes.dart';
+import 'thinking_tool_questions_screen.dart';
 
 class MeditationCalmScreen extends StatefulWidget {
-  const MeditationCalmScreen({super.key});
+  final int tagId;
+  final String tagName;
+
+  const MeditationCalmScreen({
+    super.key,
+    required this.tagId,
+    required this.tagName,
+  });
 
   @override
   State<MeditationCalmScreen> createState() => _MeditationCalmScreenState();
@@ -86,15 +93,22 @@ class _MeditationCalmScreenState extends State<MeditationCalmScreen> {
           _isPlaying = false;
           _isFinished = true; // 완료 상태로 변경 ➡️ 리셋 버튼 노출 조건 활성화
         });
-        ApiService().saveThinkingToolTextAnswers(
-          toolCode: ThinkToolCodes.breathStabilize,
-          textAnswers: ['$_selectedEnvironment 환경에서 15분 호흡 명상 완료'],
-          beforeEmotionScore: 5,
-          afterEmotionScore: 7,
-        );
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('🎉 총 15분의 명상 세트를 모두 완료했습니다!')),
+          const SnackBar(content: Text('총 15분의 명상 세트를 모두 완료했습니다!')),
         );
+        final saved = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ThinkingToolQuestionsScreen(
+              tagId: widget.tagId,
+              tagName: widget.tagName,
+              toolCode: ThinkToolCodes.breathStabilize,
+            ),
+          ),
+        );
+        if (saved == true && mounted) {
+          Navigator.pop(context, true);
+        }
       }
     }
   }

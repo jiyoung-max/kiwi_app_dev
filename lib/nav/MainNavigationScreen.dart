@@ -27,7 +27,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _loadUserInfo();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _ensureDailyFlowOnEnter());
+    WidgetsBinding.instance.addPostFrameCallback((_) => maybeStartDailyFlow(context));
   }
 
   @override
@@ -39,22 +39,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _checkDailyFlowForNewDay();
+      _checkDailyFlowOnResume();
     }
   }
 
-  Future<void> _ensureDailyFlowOnEnter() async {
-    _trackedDate = localToday();
-    if (!mounted) return;
-    await maybeStartDailyFlow(context);
-  }
-
-  Future<void> _checkDailyFlowForNewDay() async {
+  Future<void> _checkDailyFlowOnResume() async {
     final today = localToday();
-    if (_trackedDate == today) return;
+    final isNewDay = _trackedDate != today;
     _trackedDate = today;
 
     if (!mounted) return;
+    if (!isNewDay) return;
     await maybeStartDailyFlow(context);
   }
 
@@ -121,8 +116,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> with Widget
   }
 
   Future<void> _onCenterTabTap() async {
+    if (!mounted) return;
     if (await shouldShowDailyFlow()) {
-      if (!mounted) return;
       await startDailyFlow(context);
       return;
     }

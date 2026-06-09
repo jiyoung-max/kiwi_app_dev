@@ -132,24 +132,7 @@ class _DiaryAddScreenState extends State<DiaryAddScreen> {
               const SizedBox(height: 24),
               const KiwiSectionLabel(text: '3줄 일기'),
               const SizedBox(height: 10),
-              Container(
-                decoration: BoxDecoration(
-                  color: KiwiColors.background,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: KiwiColors.primary, width: 1.5),
-                ),
-                child: TextField(
-                  controller: _contentController,
-                  minLines: 3,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    hintText: '오늘 기억에 남는 일을 3줄로 써주세요...',
-                    hintStyle: TextStyle(color: KiwiColors.textHint),
-                    contentPadding: EdgeInsets.all(16),
-                    border: InputBorder.none,
-                  ),
-                ),
-              ),
+              buildThreeLineDiaryField(controller: _contentController),
               const SizedBox(height: 32),
               KiwiPrimaryButton(
                 label: _isSaving ? '저장 중...' : '수정 완료',

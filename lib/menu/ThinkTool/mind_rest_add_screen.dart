@@ -156,18 +156,23 @@ class _MindRestAddScreenState extends State<MindRestAddScreen> {
                       return;
                     }
 
-                    await ApiService().saveThinkingToolTextAnswers(
+                    final success = await ApiService().saveThinkingToolTextAnswers(
                       toolCode: ThinkToolCodes.calmMind,
                       textAnswers: [_titleController.text, _happyMemoryController.text],
                     );
 
                     if (!context.mounted) return;
-                    navigator.pop({
-                      'image': _selectedImage,
-                      'title': _titleController.text,
-                      'content': _happyMemoryController.text,
-                      'date': '${DateTime.now().year}.${DateTime.now().month.toString().padLeft(2, '0')}.${DateTime.now().day.toString().padLeft(2, '0')}',
-                    });
+                    if (!success) {
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('저장에 실패했습니다. 다시 시도해 주세요.')),
+                      );
+                      return;
+                    }
+
+                    messenger.showSnackBar(
+                      const SnackBar(content: Text('행복한 기억이 저장되었습니다.')),
+                    );
+                    navigator.pop(true);
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xff3182f6), // 토스 블루

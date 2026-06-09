@@ -71,6 +71,41 @@ Widget buildDiaryKeywordChips(List<String> selectedKeywords) {
   );
 }
 
+InputDecoration _threeLineDiaryDecoration() {
+  return const InputDecoration(
+    contentPadding: EdgeInsets.all(20),
+    border: InputBorder.none,
+    enabledBorder: InputBorder.none,
+    focusedBorder: InputBorder.none,
+    errorBorder: InputBorder.none,
+    disabledBorder: InputBorder.none,
+    focusedErrorBorder: InputBorder.none,
+    hintText: '오늘 기억에 남는 일을 3줄로 써주세요...',
+    hintStyle: TextStyle(color: KiwiColors.textHint),
+  );
+}
+
+Widget buildThreeLineDiaryField({required TextEditingController controller}) {
+  return Container(
+    decoration: BoxDecoration(
+      color: KiwiColors.background,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: KiwiColors.primary, width: 1.5),
+    ),
+    child: TextField(
+      controller: controller,
+      minLines: 3,
+      maxLines: 3,
+      keyboardType: TextInputType.multiline,
+      textInputAction: TextInputAction.newline,
+      autocorrect: false,
+      enableSuggestions: false,
+      spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
+      decoration: _threeLineDiaryDecoration(),
+    ),
+  );
+}
+
 Widget _readOnlyChip(String name, bool isSelected) {
   return Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

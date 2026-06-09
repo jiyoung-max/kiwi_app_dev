@@ -22,6 +22,7 @@ class _Daily3DiaryScreenState extends State<Daily3DiaryScreen> {
   void initState() {
     super.initState();
     _checkCanWrite();
+    ensureDailySessionRecord();
   }
 
   @override
@@ -34,6 +35,7 @@ class _Daily3DiaryScreenState extends State<Daily3DiaryScreen> {
   Future<void> _checkCanWrite() async {
     if (!mounted) return;
 
+    DailySession.resetIfStale();
     if (DailySession.recordId != null) {
       setState(() {
         _canWrite = true;
@@ -43,6 +45,7 @@ class _Daily3DiaryScreenState extends State<Daily3DiaryScreen> {
     }
 
     if (!await shouldShowDailyFlow()) {
+      if (!mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/main', (route) => false);
       return;
     }
@@ -62,7 +65,8 @@ class _Daily3DiaryScreenState extends State<Daily3DiaryScreen> {
       return;
     }
 
-    final recordId = DailySession.recordId ?? await ApiService().ensureTodayRecord(DailySession.moodScore);
+    DailySession.resetIfStale();
+    final recordId = await ensureDailySessionRecord();
     if (recordId == null) {
       messenger.showSnackBar(const SnackBar(content: Text('오늘 기록을 찾을 수 없습니다.')));
       return;
@@ -102,7 +106,6 @@ class _Daily3DiaryScreenState extends State<Daily3DiaryScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
-        actions: [buildDailySkipButton(context)],
       ),
       body: SafeArea(
         child: Padding(
@@ -117,33 +120,15 @@ class _Daily3DiaryScreenState extends State<Daily3DiaryScreen> {
               const SizedBox(height: 10),
               TextField(
                 controller: _titleController,
+                autocorrect: false,
+                enableSuggestions: false,
+                spellCheckConfiguration: const SpellCheckConfiguration.disabled(),
                 decoration: kiwiInputDecoration(hint: '제목을 입력해주세요'),
               ),
               const SizedBox(height: 28),
-              const KiwiSectionLabel(text: '기분 스코어'),
-              const SizedBox(height: 10),
-              buildMoodScoreReadOnly(DailySession.moodScore),
-              const SizedBox(height: 28),
               const KiwiSectionLabel(text: '3줄 일기'),
               const SizedBox(height: 10),
-              Container(
-                decoration: BoxDecoration(
-                  color: KiwiColors.background,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: KiwiColors.primary, width: 1.5),
-                ),
-                child: TextField(
-                  controller: _contentController,
-                  minLines: 3,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    contentPadding: EdgeInsets.all(20),
-                    border: InputBorder.none,
-                    hintText: '오늘 기억에 남는 일을 3줄로 써주세요...',
-                    hintStyle: TextStyle(color: KiwiColors.textHint),
-                  ),
-                ),
-              ),
+              buildThreeLineDiaryField(controller: _contentController),
               const Spacer(),
               KiwiPrimaryButton(
                 label: _isSaving ? '저장 중...' : '기록 완료',

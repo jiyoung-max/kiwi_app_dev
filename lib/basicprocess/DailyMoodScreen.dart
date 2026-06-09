@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../api/api_service.dart';
 import '../api/daily_session.dart';
@@ -14,14 +16,13 @@ class DailyMoodScreen extends StatefulWidget {
 
 class _DailyMoodScreenState extends State<DailyMoodScreen> {
   double _currentScore = 5.0;
-  bool _isSaving = false;
   String _kiwiImage = StoreItemAssets.baseKiwi;
   Color _backgroundColor = StoreItemAssets.backgrounds.first.color;
 
   @override
   void initState() {
     super.initState();
-    DailySession.reset();
+    DailySession.resetIfStale();
     _loadKiwiImage();
   }
 
@@ -34,44 +35,30 @@ class _DailyMoodScreenState extends State<DailyMoodScreen> {
     });
   }
 
-  Future<int?> _saveMoodRecord(int moodScore) async {
-    var recordId = await ApiService().ensureTodayRecord(moodScore);
-    if (recordId != null) return recordId;
-
-    final refreshed = await ApiService().refreshToken();
-    if (refreshed) {
-      recordId = await ApiService().ensureTodayRecord(moodScore);
+  Future<void> _persistMoodToServer(int moodScore) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      final recordId = await ApiService().ensureTodayRecord(moodScore);
+      if (recordId != null) {
+        DailySession.bindRecord(recordId);
+        return;
+      }
+      if (attempt == 0 && await ApiService().refreshToken()) continue;
+      break;
     }
-    return recordId;
   }
 
   Future<void> _handleNext() async {
-    if (_isSaving) return;
-    setState(() => _isSaving = true);
-
     final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     final moodScore = _currentScore.toInt();
 
-    DailySession.moodScore = moodScore;
-    final recordId = await _saveMoodRecord(moodScore);
+    DailySession.bindMoodOnly(moodScore);
+    navigator.pushNamed('/dailyKeyword');
 
-    if (!mounted) return;
-    setState(() => _isSaving = false);
-
-    if (recordId != null) {
-      DailySession.recordId = recordId;
-      navigator.pushNamed('/dailyKeyword');
-      return;
-    }
-
-    messenger.showSnackBar(
-      const SnackBar(content: Text('감정 기록 저장에 실패했습니다. 다시 로그인 후 시도해 주세요.')),
-    );
+    unawaited(_persistMoodToServer(moodScore));
   }
 
   void _closeFlow() {
-    skipDailyFlow(context);
+    exitDailyFlowToMain(context);
   }
 
   @override
@@ -83,7 +70,6 @@ class _DailyMoodScreenState extends State<DailyMoodScreen> {
           icon: const Icon(Icons.close, size: 26),
           onPressed: _closeFlow,
         ),
-        actions: [buildDailySkipButton(context)],
       ),
       body: SafeArea(
         child: Padding(
@@ -110,12 +96,12 @@ class _DailyMoodScreenState extends State<DailyMoodScreen> {
                 min: 1,
                 max: 10,
                 divisions: 9,
-                onChanged: _isSaving ? null : (v) => setState(() => _currentScore = v),
+                onChanged: (v) => setState(() => _currentScore = v),
               ),
               const SizedBox(height: 24),
               KiwiPrimaryButton(
-                label: _isSaving ? '저장 중...' : '선택 완료',
-                onPressed: _isSaving ? null : _handleNext,
+                label: '선택 완료',
+                onPressed: _handleNext,
               ),
               const SizedBox(height: 24),
             ],
